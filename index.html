@@ -1,0 +1,294 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>NEURAL_OS // Terminal v4.0.26</title>
+    <style>
+        :root {
+            --bg-color: #050508;
+            --terminal-bg: rgba(10, 10, 15, 0.85);
+            --neon-green: #00ff66;
+            --neon-cyan: #00f0ff;
+            --neon-red: #ff0055;
+            --text-dim: #335544;
+            --font-code: 'Courier New', Courier, monospace;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        body {
+            background-color: var(--bg-color);
+            color: var(--neon-green);
+            font-family: var(--font-code);
+            height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            overflow: hidden;
+            position: relative;
+        }
+
+        /* Сканирующие линии и ЭЛТ-эффект */
+        body::before {
+            content: " ";
+            display: block;
+            position: absolute;
+            top: 0; left: 0; bottom: 0; right: 0;
+            background: linear-gradient(rgba(18, 16, 16, 0) 50%, rgba(0, 0, 0, 0.25) 50%), linear-gradient(90deg, rgba(255, 0, 0, 0.06), rgba(0, 255, 0, 0.02), rgba(0, 0, 255, 0.06));
+            z-index: 10;
+            background-size: 100% 3px, 3px 100%;
+            pointer-events: none;
+        }
+
+        .crt-container {
+            width: 90%;
+            max-width: 800px;
+            height: 85vh;
+            background: var(--terminal-bg);
+            border: 2px solid var(--neon-green);
+            box-shadow: 0 0 20px rgba(0, 255, 102, 0.2), inset 0 0 15px rgba(0, 255, 102, 0.1);
+            border-radius: 6px;
+            display: flex;
+            flex-direction: column;
+            position: relative;
+            z-index: 5;
+            overflow: hidden;
+        }
+
+        .terminal-header {
+            background: rgba(0, 255, 102, 0.1);
+            padding: 10px 15px;
+            border-bottom: 1px solid var(--neon-green);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            font-size: 0.9rem;
+            letter-spacing: 2px;
+        }
+
+        .window-controls {
+            display: flex;
+            gap: 8px;
+        }
+
+        .dot {
+            width: 10px;
+            height: 10px;
+            border-radius: 50%;
+            background: var(--neon-green);
+            box-shadow: 0 0 5px var(--neon-green);
+        }
+        .dot.red { background: var(--neon-red); box-shadow: 0 0 5px var(--neon-red); }
+        .dot.yellow { background: #ffaa00; box-shadow: 0 0 5px #ffaa00; }
+
+        .terminal-body {
+            flex: 1;
+            padding: 20px;
+            overflow-y: auto;
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+            scroll-behavior: smooth;
+        }
+
+        .terminal-body::-webkit-scrollbar {
+            width: 6px;
+        }
+        .terminal-body::-webkit-scrollbar-thumb {
+            background: var(--text-dim);
+        }
+
+        .output-line {
+            line-height: 1.5;
+            word-break: break-all;
+        }
+
+        .output-line.system { color: var(--neon-cyan); }
+        .output-line.error { color: var(--neon-red); }
+        .output-line.success { color: var(--neon-green); font-weight: bold; }
+
+        .input-line {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            margin-top: 5px;
+        }
+
+        .prompt {
+            color: var(--neon-cyan);
+            font-weight: bold;
+        }
+
+        input {
+            background: transparent;
+            border: none;
+            outline: none;
+            color: var(--neon-green);
+            font-family: var(--font-code);
+            font-size: 1rem;
+            flex: 1;
+            caret-color: var(--neon-green);
+        }
+
+        .matrix-bg {
+            position: absolute;
+            top: 0; left: 0; width: 100%; height: 100%;
+            z-index: 1;
+            opacity: 0.05;
+            pointer-events: none;
+        }
+    </style>
+</head>
+<body>
+
+    <canvas class="matrix-bg" id="matrixCanvas"></canvas>
+
+    <div class="crt-container">
+        <div class="terminal-header">
+            <span>NEURAL_CORE // SECURE_SHELL_v4.26</span>
+            <div class="window-controls">
+                <div class="dot red"></div>
+                <div class="dot yellow"></div>
+                <div class="dot"></div>
+            </div>
+        </div>
+        
+        <div class="terminal-body" id="terminalBody">
+            <div class="output-line system">INITIALIZING SECURE PROTOCOL... DONE.</div>
+            <div class="output-line system">CONNECTING TO HOST NEURAL NETWORK... SUCCESS.</div>
+            <div class="output-line">Type <span style="color: var(--neon-cyan);">help</span> to view available system commands.</div>
+            <br>
+        </div>
+
+        <div class="input-line" style="padding: 0 20px 20px 20px;">
+            <span class="prompt">root@neural-core:~$</span>
+            <input type="text" id="commandInput" autofocus autocomplete="off" spellcheck="false">
+        </div>
+    </div>
+
+    <script>
+        const terminalBody = document.getElementById('terminalBody');
+        const commandInput = document.getElementById('commandInput');
+
+     
+        const commands = {
+            help: () => {
+                return `AVAILABLE COMMANDS:
+  - <span style="color:var(--neon-cyan)">matrix</span>    : Toggle matrix rain stream
+  - <span style="color:var(--neon-cyan)">status</span>    : Check system performance & node integrity
+  - <span style="color:var(--neon-cyan)">hack</span>      : Simulate mainframe breach sequence
+  - <span style="color:var(--neon-cyan)">clear</span>     : Wipe terminal output buffer
+  - <span style="color:var(--neon-cyan)">whoami</span>    : Display current user credentials
+  - <span style="color:var(--neon-cyan)">date</span>      : Print current system timestamp`;
+            },
+            status: () => {
+                return `<span class="success">[OK]</span> CPU LOAD: 14% | RAM: 3.2GB / 16GB | SECURITY: MAXED
+<span class="success">[OK]</span> ENCRYPTION: AES-256-GCM ACTIVE
+<span class="success">[OK]</span> ZOMBIE APOCALYPSE DETECTION: 0%`;
+            },
+            whoami: () => {
+                return `USER: root (ID: 0) // ACCESS LEVEL: OMNIPOTENT`;
+            },
+            date: () => {
+                return `SYSTEM TIME: ${new Date().toUTCString()}`;
+            },
+            matrix: () => {
+                isMatrixActive = !isMatrixActive;
+                return isMatrixActive ? `Matrix stream intensified.` : `Matrix stream minimized.`;
+            },
+            hack: () => {
+                return `<span class="error">[!] ACCESS DENIED. ICE (Intrusion Countermeasures Electronics) detected your probe. Tracing IP... Just kidding, secure connection verified.</span>`;
+            }
+        };
+
+        
+        commandInput.addEventListener('keydown', function(event) {
+            if (event.key === 'Enter') {
+                const rawText = commandInput.value.trim();
+                const cmd = rawText.toLowerCase();
+
+                if (cmd === '') return;
+
+            
+                appendOutput(`root@neural-core:~$ ${rawText}`, '');
+
+                if (cmd === 'clear') {
+                    terminalBody.innerHTML = '';
+                } else if (commands[cmd]) {
+                    appendOutput(commands[cmd](), 'system');
+                } else {
+                    appendOutput(`Command not recognized: "${rawText}". Type 'help' for syntax.`, 'error');
+                }
+
+                commandInput.value = '';
+                terminalBody.scrollTop = terminalBody.scrollHeight;
+            }
+        });
+
+        function appendOutput(htmlText, className) {
+            const div = document.createElement('div');
+            div.className = `output-line ${className}`;
+            div.innerHTML = htmlText;
+            terminalBody.appendChild(div);
+            terminalBody.scrollTop = terminalBody.scrollHeight;
+        }
+
+       
+        const canvas = document.getElementById('matrixCanvas');
+        const ctx = canvas.getContext('2d');
+
+        function resizeCanvas() {
+            canvas.width = window.innerWidth;
+            canvas.height = window.innerHeight;
+        }
+        resizeCanvas();
+        window.addEventListener('resize', resizeCanvas);
+
+        const chars = '01ABCDEFXYZ<>/*-_+&%$#@';
+        const fontSize = 14;
+        let columns = canvas.width / fontSize;
+        let drops = [];
+        for (let i = 0; i < columns; i++) {
+            drops[i] = 1;
+        }
+
+        let isMatrixActive = true;
+
+        function drawMatrix() {
+            if (!isMatrixActive) {
+                ctx.clearRect(0, 0, canvas.width, canvas.height);
+                requestAnimationFrame(drawMatrix);
+                return;
+            }
+
+            ctx.fillStyle = 'rgba(5, 5, 8, 0.05)';
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+            ctx.fillStyle = '#00ff66';
+            ctx.font = fontSize + 'px monospace';
+
+            for (let i = 0; i < drops.length; i++) {
+                const text = chars.charAt(Math.floor(Math.random() * chars.length));
+                ctx.fillText(text, i * fontSize, drops[i] * fontSize);
+
+                if (drops[i] * fontSize > canvas.height && Math.random() > 0.975) {
+                    drops[i] = 0;
+                }
+                drops[i]++;
+            }
+            requestAnimationFrame(drawMatrix);
+        }
+        drawMatrix();
+
+        
+        document.body.addEventListener('click', () => {
+            commandInput.focus();
+        });
+    </script>
+</body>
+</html>
